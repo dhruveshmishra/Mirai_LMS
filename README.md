@@ -52,10 +52,3 @@ This single command will boot:
 - **Admin Portal:** `http://localhost:3001`
 - **SuperAdmin Portal:** `http://localhost:3002`
 
-## 🔐 Demo Credentials
-
-The `npm run seed` command automatically creates these accounts for you to test the platform:
-
-- **Super Admin:** `harsh@algonexus.com` / `password123`
-- **College Admin:** `admin@mirai.edu` / `password123`
-- **Student:** `student@mirai.edu` / `password123`
