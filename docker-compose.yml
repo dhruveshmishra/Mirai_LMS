@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: lms_user
+      POSTGRES_PASSWORD: lms_password
+      POSTGRES_DB: lms_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio_admin
+      MINIO_ROOT_PASSWORD: minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  # Note: Judge0 requires a specialized setup with Isolate and a worker.
+  # For local dev we use the standard judge0 docker-compose approach (simplified here).
+  # We use the judge0-v1.13.0 image.
+  judge0-server:
+    image: judge0/judge0:1.13.1
+    volumes:
+      - judge0-server-config:/judge0
+    ports:
+      - "2358:2358"
+    privileged: true
+    environment:
+      - REDIS_PASSWORD=
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - POSTGRES_USER=lms_user
+      - POSTGRES_PASSWORD=lms_password
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=judge0_db
+      - AUTH_TOKEN=judge0_secret_token
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+
+  judge0-worker:
+    image: judge0/judge0:1.13.1
+    command: ["./scripts/workers"]
+    volumes:
+      - judge0-worker-config:/judge0
+    privileged: true
+    environment:
+      - REDIS_PASSWORD=
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - POSTGRES_USER=lms_user
+      - POSTGRES_PASSWORD=lms_password
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=judge0_db
+    restart: unless-stopped
+    depends_on:
+      - postgres
+      - redis
+      - judge0-server
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  judge0-server-config:
+  judge0-worker-config:

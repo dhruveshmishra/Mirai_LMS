@@ -1,0 +1,61 @@
+import express from 'express';
+import cors from 'cors';
+import { z } from 'zod';
+import dotenv from 'dotenv';
+import pino from 'pino';
+import pinoHttp from 'pino-http';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+
+import authRouter from './routes/auth';
+import classroomRouter from './routes/classroom';
+import contestRouter from './routes/contest';
+import submissionRouter from './routes/submission';
+import problemRouter from './routes/problem';
+
+dotenv.config();
+
+export const logger = pino({
+  level: process.env.NODE_ENV === 'development' ? 'debug' : 'info',
+});
+
+const app = express();
+
+app.use(helmet());
+
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
+  message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(globalLimiter);
+
+app.use(cors({
+  origin: process.env.CLIENT_ORIGIN,
+  credentials: true,
+}));
+
+app.use(express.json());
+app.use(cookieParser());
+app.use(pinoHttp({ logger }));
+
+// Student Routes
+app.use('/auth', authRouter);
+app.use('/classrooms', classroomRouter);
+app.use('/contests', contestRouter);
+app.use('/submissions', submissionRouter);
+app.use('/problems', problemRouter);
+
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok', message: 'Student Backend is running' });
+});
+
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  logger.error(err);
+  res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Internal Server Error' } });
+});
+
+export default app;

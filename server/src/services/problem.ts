@@ -1,0 +1,126 @@
+import { Difficulty, ProblemVisibility } from '@prisma/client';
+import { s3, getBucketName } from '../config/s3';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
+import crypto from 'crypto';
+
+export class ProblemService {
+  static async createProblem(prisma: any, createdById: string, collegeId: string | null, data: {
+    title: string;
+    statementMd: string;
+    difficulty: Difficulty;
+    tags: string[];
+    cpuTimeLimit?: number;
+    memoryLimit?: number;
+  }) {
+    const slug = `${data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${crypto.randomBytes(4).toString('hex')}`;
+    
+    // Uses the injected prisma which is tenantScoped to either a specific college or unscoped for SUPER_ADMIN
+    return prisma.problem.create({
+      data: {
+        ...data,
+        slug,
+        createdById,
+        collegeId,
+        visibility: 'DRAFT'
+      }
+    });
+  }
+
+  static async listProblems(prisma: any, filters: { status?: ProblemVisibility; tag?: string; q?: string }) {
+    const where: any = {};
+    if (filters.status) where.visibility = filters.status;
+    if (filters.tag) where.tags = { has: filters.tag };
+    if (filters.q) where.title = { contains: filters.q, mode: 'insensitive' };
+    
+    // Note: tenantScopedPrisma handles the collegeId and includeGlobal automatically
+    return prisma.problem.findMany({ where, orderBy: { createdAt: 'desc' } });
+  }
+
+  static async updateProblem(prisma: any, id: string, data: any) {
+    return prisma.problem.update({
+      where: { id },
+      data
+    });
+  }
+
+  static async uploadTestcases(prisma: any, problemId: string, files: any[]) {
+    // Basic array of cases since multipart JSON is complex to parse via purely Multer,
+    // assuming here we get inputX.txt and outputX.txt.
+    // In a real zip upload scenario, we'd use adm-zip to extract in memory and upload.
+    // For simplicity, we expect JSON payload `{cases: [{input: "1 2", output: "3", isSample: true}]}` handled by the controller, 
+    // and this service will take the extracted string data and upload to S3.
+    throw new Error('Not implemented for file arrays directly. Use uploadTestcasesFromJson instead.');
+  }
+
+  static async uploadTestcasesFromJson(prisma: any, problemId: string, cases: { input: string; output: string; isSample?: boolean }[]) {
+    // 1. Verify problem exists and user owns it (prisma will enforce tenant scope)
+    const problem = await prisma.problem.findUnique({ where: { id: problemId } });
+    if (!problem) throw new Error('Problem not found');
+
+    // 2. Delete existing testcases in DB
+    await prisma.testcase.deleteMany({ where: { problemId } });
+
+    // 3. Upload new cases to S3 and insert to DB
+    const bucket = getBucketName();
+    let ordering = 1;
+    
+    for (const tc of cases) {
+      const inputKey = `problems/${problemId}/testcases/${ordering}_in.txt`;
+      const outputKey = `problems/${problemId}/testcases/${ordering}_out.txt`;
+      
+      await s3.send(new PutObjectCommand({
+        Bucket: bucket,
+        Key: inputKey,
+        Body: tc.input
+      }));
+
+      await s3.send(new PutObjectCommand({
+        Bucket: bucket,
+        Key: outputKey,
+        Body: tc.output
+      }));
+
+      await prisma.testcase.create({
+        data: {
+          problemId,
+          inputKey,
+          outputKey,
+          isSample: tc.isSample || false,
+          ordering
+        }
+      });
+      ordering++;
+    }
+
+    return ordering - 1; // count
+  }
+
+  static async validateProblem(prisma: any, id: string) {
+    const problem = await prisma.problem.findUnique({ where: { id }, include: { testcases: true } });
+    if (!problem) throw new Error('Problem not found');
+    if (problem.testcases.length === 0) throw new Error('Cannot validate problem without testcases');
+    
+    return prisma.problem.update({
+      where: { id },
+      data: { visibility: 'READY' }
+    });
+  }
+
+  static async publishProblem(prisma: any, id: string, scheduleAt?: Date) {
+    // publish to practice
+    return prisma.problem.update({
+      where: { id },
+      data: { 
+        visibility: 'PUBLIC',
+        publishedAt: scheduleAt || new Date()
+      }
+    });
+  }
+  
+  static async archiveProblem(prisma: any, id: string) {
+    return prisma.problem.update({
+      where: { id },
+      data: { visibility: 'ARCHIVED' }
+    });
+  }
+}

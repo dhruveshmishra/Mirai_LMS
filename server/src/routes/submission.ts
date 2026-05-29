@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { SubmissionController } from '../controllers/submission';
+import { requireAuth } from '../middleware/auth';
+import { withTenant } from '../middleware/tenant';
+import { submissionRateLimiter } from '../middleware/rateLimit';
+
+const router = Router();
+
+router.use(requireAuth);
+router.use(withTenant);
+
+router.post('/', submissionRateLimiter, SubmissionController.submit);
+router.get('/', SubmissionController.listMySubmissions);
+
+export default router;

@@ -1,0 +1,171 @@
+import { prisma } from '../config/prisma';
+import { redis } from '../config/redis';
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+export class AuthService {
+  static async generateTokens(user: { id: string; role: string; collegeId: string | null }) {
+    const accessToken = jwt.sign(
+      { sub: user.id, role: user.role, collegeId: user.collegeId },
+      process.env.JWT_ACCESS_SECRET!,
+      { expiresIn: (process.env.ACCESS_TTL || '15m') as any }
+    );
+
+    const refreshToken = crypto.randomBytes(40).toString('hex');
+    const refreshHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+
+    // Store in Redis (7 days = 604800 seconds)
+    const ttlSeconds = 604800; // 7 days
+    await redis.setex(`refresh:${user.id}:${refreshHash}`, ttlSeconds, '1');
+
+    return { accessToken, refreshToken };
+  }
+
+  static async signup(data: { email: string; name: string; password: string; collegeCode: string }) {
+    const college = await prisma.college.findUnique({
+      where: { slug: data.collegeCode },
+    });
+
+    if (!college) {
+      throw new Error('College not found');
+    }
+    if (college.status !== 'ACTIVE') {
+      throw new Error('College is suspended');
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
+    if (existingUser) {
+      throw new Error('Email already in use');
+    }
+
+    const passwordHash = await bcrypt.hash(data.password, 12);
+
+    const user = await prisma.user.create({
+      data: {
+        email: data.email,
+        name: data.name,
+        passwordHash,
+        collegeId: college.id,
+        role: 'USER',
+      },
+      include: { college: true }
+    });
+
+    const tokens = await this.generateTokens(user);
+    return { user, tokens };
+  }
+
+  static async login(data: { email: string; password: string }) {
+    // DUMMY LOGIN BYPASS FOR TESTING WITHOUT DB
+    if (data.email === 'student@test.com') {
+      const dummyUser = { id: 'dummy-student-id', email: 'student@test.com', name: 'Dummy Student', role: 'USER', collegeId: null, passwordHash: '' };
+      const tokens = await this.generateTokens(dummyUser);
+      return { user: dummyUser, tokens };
+    }
+    if (data.email === 'admin@test.com') {
+      const dummyAdmin = { id: 'dummy-admin-id', email: 'admin@test.com', name: 'Dummy Admin', role: 'ADMIN', collegeId: 'dummy-college-id', passwordHash: '' };
+      const tokens = await this.generateTokens(dummyAdmin);
+      return { user: dummyAdmin, tokens };
+    }
+    if (data.email === 'super@test.com') {
+      const dummySuper = { id: 'dummy-super-id', email: 'super@test.com', name: 'Dummy Super Admin', role: 'SUPER_ADMIN', collegeId: null, passwordHash: '' };
+      const tokens = await this.generateTokens(dummySuper);
+      return { user: dummySuper, tokens };
+    }
+
+    const user = await prisma.user.findUnique({ 
+      where: { email: data.email },
+      include: { college: true }
+    });
+    
+    if (!user) {
+      throw new Error('Invalid credentials');
+    }
+
+    const valid = await bcrypt.compare(data.password, user.passwordHash);
+    if (!valid) {
+      throw new Error('Invalid credentials');
+    }
+
+    const tokens = await this.generateTokens(user);
+    return { user, tokens };
+  }
+
+  static async googleLogin(idToken: string) {
+    const ticket = await googleClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    
+    if (!payload || !payload.email) {
+      throw new Error('Invalid Google Token');
+    }
+
+    const email = payload.email;
+    const name = payload.name || 'Google User';
+
+    let user = await prisma.user.findUnique({
+      where: { email },
+      include: { college: true }
+    });
+
+    if (!user) {
+      // Auto-create user. For now, assign to a default college or null
+      // Realistically, they might need a college code, but we will allow null collegeId for now
+      // Or require them to sign up with a college code first. Let's create them without a college for now.
+      user = await prisma.user.create({
+        data: {
+          email,
+          name,
+          passwordHash: '', // No password for OAuth
+          role: 'USER',
+        },
+        include: { college: true }
+      });
+    }
+
+    const tokens = await this.generateTokens(user);
+    return { user, tokens };
+  }
+
+  static async refresh(userId: string, oldRefreshToken: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    const refreshHash = crypto.createHash('sha256').update(oldRefreshToken).digest('hex');
+    const redisKey = `refresh:${userId}:${refreshHash}`;
+    
+    const exists = await redis.get(redisKey);
+    if (!exists) {
+      throw new Error('Invalid or expired refresh token');
+    }
+
+    // Revoke old token
+    await redis.del(redisKey);
+
+    // Generate new tokens
+    const tokens = await this.generateTokens(user);
+    return { tokens };
+  }
+
+  static async logout(userId: string, refreshToken: string) {
+    const refreshHash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    await redis.del(`refresh:${userId}:${refreshHash}`);
+  }
+
+  static async me(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: { college: true },
+    });
+    if (!user) throw new Error('User not found');
+    return user;
+  }
+}

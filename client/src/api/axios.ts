@@ -1,0 +1,51 @@
+import axios from 'axios';
+
+export const STUDENT_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+export const ADMIN_API_URL = import.meta.env.VITE_ADMIN_API_URL || 'http://localhost:3001';
+export const SUPER_API_URL = import.meta.env.VITE_SUPER_API_URL || 'http://localhost:3002';
+
+export const api = axios.create({
+  baseURL: STUDENT_API_URL,
+  withCredentials: true,
+});
+
+api.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/admin')) {
+    config.baseURL = ADMIN_API_URL;
+  } else if (config.url?.startsWith('/super')) {
+    config.baseURL = SUPER_API_URL;
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+      try {
+        // Attempt silent refresh
+        const { data } = await axios.post(`${STUDENT_API_URL}/auth/refresh`, {}, { withCredentials: true });
+        
+        // The new access token is returned in data.accessToken
+        const newToken = data.accessToken;
+        
+        // Update the failed request with the new token
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        
+        // Also update the default instance header
+        api.defaults.headers.common['Authorization'] = `Bearer ${newToken}`;
+        
+        return api(originalRequest);
+      } catch (refreshError) {
+        // If refresh fails, the user needs to log in again
+        window.location.href = '/login';
+        return Promise.reject(refreshError);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
