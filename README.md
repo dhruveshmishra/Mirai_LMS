@@ -1,46 +1,61 @@
-# Online-Judge LMS Backend
+# Mirai LMS & Online Judge
 
-## Milestone 1: Bootstrap
+A full-stack Learning Management System and Online Judge designed for institutions. This repository uses a modern **Monorepo** architecture to separate concerns while sharing core components.
 
-This repository contains the backend for the Online-Judge LMS, built using Node.js, Express, TypeScript, Prisma, and Postgres.
+## 🏗 Architecture
 
-### Running Locally
+The repository is structured as follows:
 
-1. **Start the Infrastructure**
-   ```bash
-   docker-compose up -d
-   ```
-   This starts PostgreSQL, Redis, MinIO, and Judge0.
+```
+├── apps/
+│   ├── student/       # React SPA (Port 3000) - Student Portal & Arena
+│   ├── admin/         # React SPA (Port 3001) - College Admin Dashboard
+│   └── superadmin/    # React SPA (Port 3002) - Global Platform Management
+├── packages/
+│   └── shared/        # Shared UI components, layouts, and utilities
+├── server/            # Node.js + Express Backend
+```
 
-2. **Configure Environment Variables**
-   ```bash
-   cd server
-   cp .env.example .env
-   ```
-   (No secrets need changing for local development to boot up).
+## 🚀 Getting Started Locally
 
-3. **Install Dependencies**
-   ```bash
-   cd server
-   npm install
-   ```
+### 1. Start Infrastructure Services
+Start PostgreSQL, Redis, MinIO (S3), and Judge0 using Docker:
+```bash
+docker-compose up -d
+```
 
-4. **Initialize Database**
-   ```bash
-   npx prisma generate
-   # npx prisma db push (to create tables after ensuring postgres is up)
-   ```
+### 2. Install Dependencies
+Install packages for the entire monorepo from the root directory:
+```bash
+npm install
+```
 
-5. **Start the Development Server**
-   ```bash
-   npm run dev
-   ```
+### 3. Initialize Database
+Navigate to the server directory to push the Prisma schema and seed initial demo data:
+```bash
+cd server
+npx prisma db push
+npm run seed
+cd ..
+```
+*(The seed script provisions test colleges, problems, and demo submissions).*
 
-6. **Verify Health Check**
-   ```bash
-   curl http://localhost:3000/health
-   ```
-   Expected response:
-   ```json
-   {"status":"ok","message":"LMS Backend is running"}
-   ```
+### 4. Start Everything
+From the **root directory**, you can start the backend and all three frontend portals concurrently:
+```bash
+npm run dev
+```
+
+This single command will boot:
+- **Backend API:** `http://localhost:5000` (along with auth/superadmin APIs)
+- **Student Portal:** `http://localhost:3000`
+- **Admin Portal:** `http://localhost:3001`
+- **SuperAdmin Portal:** `http://localhost:3002`
+
+## 🔐 Demo Credentials
+
+The `npm run seed` command automatically creates these accounts for you to test the platform:
+
+- **Super Admin:** `harsh@algonexus.com` / `password123`
+- **College Admin:** `admin@mirai.edu` / `password123`
+- **Student:** `student@mirai.edu` / `password123`
