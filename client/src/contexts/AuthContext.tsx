@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import { api } from '../api/axios';
 
 export type UserRole = 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN';
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     delete api.defaults.headers.common['Authorization'];
     setUser(null);
-    window.location.href = '/login';
+    window.location.href = '/';
   };
 
   const loginWithGoogle = async (credential: string) => {

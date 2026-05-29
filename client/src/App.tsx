@@ -11,6 +11,7 @@ import { StudentLogin } from './pages/auth/StudentLogin';
 import { AdminLogin } from './pages/auth/AdminLogin';
 import { SuperLogin } from './pages/auth/SuperLogin';
 import { Signup } from './pages/auth/Signup';
+import { LandingPage } from './pages/LandingPage';
 
 import { SuperDashboard } from './pages/super/SuperDashboard';
 import { CollegesList } from './pages/super/CollegesList';
@@ -38,9 +39,9 @@ const NotFound = () => <div className="p-8 text-center"><h1 className="text-4xl 
 
 // Protected Route wrapper
 function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) {
-  const { user, loading } = useAuth();
+  const { user, isLoading } = useAuth();
   
-  if (loading) return <div className="h-screen w-screen flex items-center justify-center">Loading...</div>;
+  if (isLoading) return <div className="h-screen w-screen flex items-center justify-center">Loading...</div>;
   
   if (!user) {
     return <Navigate to="/auth/login" replace />;
@@ -58,8 +59,8 @@ function App() {
     <AuthProvider>
       <Router>
         <Routes>
-          {/* Redirect root to app */}
-          <Route path="/" element={<Navigate to="/app" replace />} />
+          {/* Landing Page */}
+          <Route path="/" element={<LandingPage />} />
 
           {/* Auth Routes */}
           <Route path="/auth" element={<AuthLayout />}>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { api } from '../../api/axios';
 import { ShieldAlert } from 'lucide-react';
 
 export function SuperLogin() {
@@ -14,12 +15,14 @@ export function SuperLogin() {
     e.preventDefault();
     setError('');
     try {
-      await login(email, password);
+      const { data } = await api.post('/auth/login', { email, password });
+      login(data.accessToken, data.user);
       navigate('/super', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to login');
+      setError(err.response?.data?.error?.message || 'Failed to login');
     }
   };
+
 
   return (
     <div className="bg-surface border border-outline-variant rounded-xl p-8 shadow-lg">

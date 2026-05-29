@@ -23,7 +23,13 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Do not attempt silent refresh for core auth endpoints to prevent infinite retry/reload loops
+    const isAuthEndpoint = originalRequest.url?.includes('/auth/refresh') ||
+                           originalRequest.url?.includes('/auth/login') ||
+                           originalRequest.url?.includes('/auth/signup') ||
+                           originalRequest.url?.includes('/auth/google');
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
       try {
         // Attempt silent refresh
@@ -40,8 +46,7 @@ api.interceptors.response.use(
         
         return api(originalRequest);
       } catch (refreshError) {
-        // If refresh fails, the user needs to log in again
-        window.location.href = '/login';
+        // Just reject the promise; the AuthProvider / ProtectedRoute will redirect the user cleanly
         return Promise.reject(refreshError);
       }
     }

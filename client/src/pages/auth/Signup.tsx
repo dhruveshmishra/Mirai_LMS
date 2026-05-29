@@ -14,7 +14,8 @@ export function Signup() {
   const navigate = useNavigate();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    const value = e.target.name === 'collegeCode' ? e.target.value.toUpperCase() : e.target.value;
+    setFormData(prev => ({ ...prev, [e.target.name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -22,15 +23,22 @@ export function Signup() {
     setError('');
     setLoading(true);
     try {
-      // Assuming a generic signup endpoint that assigns role STUDENT
-      await api.post('/auth/register', {
+      // Corrected from /auth/register to /auth/signup
+      await api.post('/auth/signup', {
         ...formData,
         role: 'STUDENT'
       });
       // Redirect to login after successful registration
       navigate('/auth/login', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to register');
+      const errMsg = err.response?.data?.error?.message;
+      if (Array.isArray(errMsg)) {
+        setError(errMsg.map((issue: any) => `${issue.path.join('.')}: ${issue.message}`).join(', '));
+      } else if (typeof errMsg === 'string') {
+        setError(errMsg);
+      } else {
+        setError(err.response?.data?.error || 'Failed to register. Please ensure your college code is correct.');
+      }
     } finally {
       setLoading(false);
     }

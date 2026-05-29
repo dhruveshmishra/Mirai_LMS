@@ -5,9 +5,9 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
-    "dev:student": "npx tsx watch src/server-student.ts",
-    "dev:admin": "npx tsx watch src/server-admin.ts",
-    "dev:super": "npx tsx watch src/server-super.ts",
+    "dev:student": "nodemon --watch src -e ts --exec tsx src/server-student.ts",
+    "dev:admin": "nodemon --watch src -e ts --exec tsx src/server-admin.ts",
+    "dev:super": "nodemon --watch src -e ts --exec tsx src/server-super.ts",
     "dev:all": "concurrently \"npm run dev:student\" \"npm run dev:admin\" \"npm run dev:super\"",
     "dev": "npm run dev:all"
   },
@@ -49,6 +49,7 @@
     "@types/multer": "^2.1.0",
     "@types/node": "^25.9.1",
     "@types/supertest": "^7.2.0",
+    "nodemon": "^3.1.14",
     "supertest": "^7.2.2",
     "tsx": "^4.22.3",
     "typescript": "^6.0.3",

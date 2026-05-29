@@ -9,8 +9,9 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 export class AuthService {
   static async generateTokens(user: { id: string; role: string; collegeId: string | null }) {
+    const roleMapped = user.role === 'USER' ? 'STUDENT' : user.role;
     const accessToken = jwt.sign(
-      { sub: user.id, role: user.role, collegeId: user.collegeId },
+      { sub: user.id, role: roleMapped, collegeId: user.collegeId },
       process.env.JWT_ACCESS_SECRET!,
       { expiresIn: (process.env.ACCESS_TTL || '15m') as any }
     );
@@ -25,16 +26,21 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  static async signup(data: { email: string; name: string; password: string; collegeCode: string }) {
-    const college = await prisma.college.findUnique({
-      where: { slug: data.collegeCode },
-    });
+  static async signup(data: { email: string; name: string; password: string; collegeCode?: string }) {
+    let collegeId: string | null = null;
 
-    if (!college) {
-      throw new Error('College not found');
-    }
-    if (college.status !== 'ACTIVE') {
-      throw new Error('College is suspended');
+    if (data.collegeCode && data.collegeCode.trim() !== '') {
+      const college = await prisma.college.findUnique({
+        where: { slug: data.collegeCode.trim().toUpperCase() },
+      });
+
+      if (!college) {
+        throw new Error('College not found');
+      }
+      if (college.status !== 'ACTIVE') {
+        throw new Error('College is suspended');
+      }
+      collegeId = college.id;
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
@@ -49,7 +55,7 @@ export class AuthService {
         email: data.email,
         name: data.name,
         passwordHash,
-        collegeId: college.id,
+        collegeId: collegeId,
         role: 'USER',
       },
       include: { college: true }
@@ -61,18 +67,23 @@ export class AuthService {
 
   static async login(data: { email: string; password: string }) {
     // DUMMY LOGIN BYPASS FOR TESTING WITHOUT DB
+    const defaultAdminEmail = process.env.DEFAULT_ADMIN_EMAIL || 'admin@test.com';
+    const defaultAdminPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'adminsecret3666';
+    const defaultSuperEmail = process.env.DEFAULT_SUPER_EMAIL || 'super@test.com';
+    const defaultSuperPassword = process.env.DEFAULT_SUPER_PASSWORD || 'supersecret3333';
+
     if (data.email === 'student@test.com') {
       const dummyUser = { id: 'dummy-student-id', email: 'student@test.com', name: 'Dummy Student', role: 'USER', collegeId: null, passwordHash: '' };
       const tokens = await this.generateTokens(dummyUser);
       return { user: dummyUser, tokens };
     }
-    if (data.email === 'admin@test.com') {
-      const dummyAdmin = { id: 'dummy-admin-id', email: 'admin@test.com', name: 'Dummy Admin', role: 'ADMIN', collegeId: 'dummy-college-id', passwordHash: '' };
+    if (data.email === defaultAdminEmail && data.password === defaultAdminPassword) {
+      const dummyAdmin = { id: 'dummy-admin-id', email: defaultAdminEmail, name: 'Default College Admin', role: 'ADMIN', collegeId: 'dummy-college-id', passwordHash: '' };
       const tokens = await this.generateTokens(dummyAdmin);
       return { user: dummyAdmin, tokens };
     }
-    if (data.email === 'super@test.com') {
-      const dummySuper = { id: 'dummy-super-id', email: 'super@test.com', name: 'Dummy Super Admin', role: 'SUPER_ADMIN', collegeId: null, passwordHash: '' };
+    if (data.email === defaultSuperEmail && data.password === defaultSuperPassword) {
+      const dummySuper = { id: 'dummy-super-id', email: defaultSuperEmail, name: 'Platform Super Admin', role: 'SUPER_ADMIN', collegeId: null, passwordHash: '' };
       const tokens = await this.generateTokens(dummySuper);
       return { user: dummySuper, tokens };
     }

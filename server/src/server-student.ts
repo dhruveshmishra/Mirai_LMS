@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Redis from 'ioredis';
 
-const PORT = 3000;
+const PORT = process.env.PORT || 4000;
 const server = http.createServer(app);
 
 const pubClient = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');

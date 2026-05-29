@@ -19,7 +19,14 @@ export function StudentLogin() {
       login(data.accessToken, data.user);
       navigate('/app', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to login');
+      const errMsg = err.response?.data?.error?.message;
+      if (Array.isArray(errMsg)) {
+        setError(errMsg.map((issue: any) => `${issue.path.join('.')}: ${issue.message}`).join(', '));
+      } else if (typeof errMsg === 'string') {
+        setError(errMsg);
+      } else {
+        setError(err.response?.data?.error || 'Failed to login');
+      }
     }
   };
 
@@ -91,7 +98,6 @@ export function StudentLogin() {
         </p>
         <div className="pt-4 border-t border-outline-variant/50 flex flex-col gap-1 font-body-sm">
           <Link to="/auth/admin-login" className="text-secondary hover:text-primary transition-colors">College Admin Login</Link>
-          <Link to="/auth/super-login" className="text-tertiary hover:text-tertiary/80 transition-colors">Super Admin Login</Link>
         </div>
       </div>
     </div>

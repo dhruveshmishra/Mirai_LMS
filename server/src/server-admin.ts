@@ -1,7 +1,7 @@
 import http from 'http';
 import app, { logger } from './app-admin';
 
-const PORT = 3001;
+const PORT = process.env.ADMIN_PORT || 3666;
 const server = http.createServer(app);
 
 const gracefulShutdown = () => {

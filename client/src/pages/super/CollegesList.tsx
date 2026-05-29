@@ -13,8 +13,8 @@ export function CollegesList() {
 
   const fetchColleges = async () => {
     try {
-      const { data } = await api.get('/super/tenants');
-      setColleges(data.data || []);
+      const { data } = await api.get('/super/colleges');
+      setColleges(data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -25,69 +25,68 @@ export function CollegesList() {
   const handleCreate = async () => {
     const name = prompt('Enter College Name:');
     if (!name) return;
+    const slug = name.toUpperCase().replace(/\s+/g, '_');
     try {
-      await api.post('/super/tenants', {
+      await api.post('/super/colleges', {
         name,
-        domain: name.toLowerCase().replace(/\s+/g, '') + '.edu',
-        type: 'UNIVERSITY',
-        status: 'ACTIVE'
+        slug
       });
       fetchColleges();
     } catch (err) {
-      alert('Failed to create college');
+      alert('Failed to create college: make sure the name and slug are unique.');
     }
   };
 
   return (
-    <div className="p-8 flex flex-col h-full">
+    <div className="p-8 flex flex-col h-full bg-[#0a0f1d] text-white w-full grid-bg">
       <div className="flex justify-between items-end mb-8 shrink-0">
         <div>
-          <h1 className="font-headline-lg font-bold text-on-background mb-2 flex items-center gap-2">
-            <Building2 className="text-tertiary" /> Institutions
+          <h1 className="font-headline-lg font-bold text-white mb-2 flex items-center gap-2">
+            <Building2 className="text-primary-container" /> Institutions
           </h1>
-          <p className="text-on-surface-variant font-body-md">Manage all registered colleges across the platform.</p>
+          <p className="text-gray-400 font-body-md">Manage all registered colleges across the platform.</p>
         </div>
         <button 
           onClick={handleCreate}
-          className="bg-tertiary text-on-tertiary px-4 py-2 rounded-lg font-label-caps flex items-center gap-2 hover:bg-tertiary/90 transition-colors shadow-sm"
+          className="bg-primary hover:bg-primary-container text-white px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all shadow-md shadow-primary/20"
         >
           <Plus size={16} /> New College
         </button>
       </div>
 
-      <div className="bg-surface border border-outline-variant rounded-xl flex-1 flex flex-col overflow-hidden">
-        <div className="p-4 border-b border-outline-variant flex gap-4 bg-surface-container-low">
+      <div className="bg-[#111827]/80 backdrop-blur-md border border-[#2d3748] rounded-2xl flex-1 flex flex-col overflow-hidden">
+        <div className="p-4 border-b border-[#2d3748] flex gap-4 bg-[#1f2937]/30">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" size={18} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
             <input 
               type="text"
               placeholder="Search institutions..."
-              className="w-full pl-9 pr-4 py-2 bg-surface border border-outline-variant rounded-lg text-sm focus:ring-1 focus:ring-tertiary focus:border-tertiary outline-none"
+              className="w-full pl-9 pr-4 py-2 bg-[#0d111d] border border-[#2d3748] rounded-xl text-sm focus:border-primary-container outline-none"
             />
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto">
+        <div className="flex-1 overflow-auto scrollbar-thin">
           <table className="w-full text-left whitespace-nowrap">
-            <thead className="bg-surface-container sticky top-0 z-10 border-b border-outline-variant">
+            <thead className="bg-[#1f2937]/50 sticky top-0 z-10 border-b border-[#2d3748] text-xs font-bold text-gray-400 uppercase tracking-wider">
               <tr>
-                <th className="px-6 py-3 font-label-caps text-on-surface-variant">Name</th>
-                <th className="px-6 py-3 font-label-caps text-on-surface-variant">Domain</th>
-                <th className="px-6 py-3 font-label-caps text-on-surface-variant">Status</th>
-                <th className="px-6 py-3 font-label-caps text-on-surface-variant text-right">Actions</th>
+                <th className="px-6 py-3 font-semibold">Name</th>
+                <th className="px-6 py-3 font-semibold">Invite Slug</th>
+                <th className="px-6 py-3 font-semibold">Status</th>
+                <th className="px-6 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-outline-variant">
+            <tbody className="divide-y divide-[#2d3748]">
               {colleges.map((college) => (
-                <tr key={college.id} className="hover:bg-surface-container-lowest transition-colors group">
+                <tr key={college.id} className="hover:bg-[#1f2937]/30 transition-colors group">
                   <td className="px-6 py-4">
-                    <div className="font-body-md font-semibold text-on-surface">{college.name}</div>
-                    <div className="font-code-sm text-on-surface-variant mt-1">{college.id}</div>
+                    <div className="font-semibold text-white">{college.name}</div>
+                    <div className="font-mono text-xs text-gray-500 mt-1">{college.id}</div>
                   </td>
-                  <td className="px-6 py-4 font-body-md text-on-surface">{college.domain}</td>
+                  <td className="px-6 py-4 font-mono text-gray-300">{college.slug}</td>
                   <td className="px-6 py-4">
-                    <span className={`inline-flex items-center px-2 py-1 rounded font-label-caps text-[10px] ${
-                      college.status === 'ACTIVE' ? 'bg-[green]/10 text-[green]' : 'bg-error-container text-on-error-container'
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[10px] ${
+                      college.status === 'ACTIVE' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'
                     }`}>
                       {college.status}
                     </span>
@@ -95,11 +94,11 @@ export function CollegesList() {
                   <td className="px-6 py-4 text-right">
                     <Link 
                       to={`/super/colleges/${college.id}`}
-                      className="text-tertiary hover:underline font-body-sm mr-4 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="text-primary-container hover:underline font-bold mr-4 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                       Manage
                     </Link>
-                    <button className="text-on-surface-variant hover:text-on-surface transition-colors p-1 rounded hover:bg-surface-variant opacity-0 group-hover:opacity-100">
+                    <button className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-gray-800 opacity-0 group-hover:opacity-100">
                       <MoreVertical size={16} />
                     </button>
                   </td>
@@ -107,7 +106,7 @@ export function CollegesList() {
               ))}
               {colleges.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-on-surface-variant">
+                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500 font-semibold">
                     No colleges found. Create one to get started.
                   </td>
                 </tr>
@@ -119,3 +118,4 @@ export function CollegesList() {
     </div>
   );
 }
+

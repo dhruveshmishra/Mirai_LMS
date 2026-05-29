@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { api } from '../../api/axios';
 import { Shield } from 'lucide-react';
 
 export function AdminLogin() {
@@ -14,12 +15,21 @@ export function AdminLogin() {
     e.preventDefault();
     setError('');
     try {
-      await login(email, password);
+      const { data } = await api.post('/auth/login', { email, password });
+      login(data.accessToken, data.user);
       navigate('/admin', { replace: true });
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Failed to login');
+      const errMsg = err.response?.data?.error?.message;
+      if (Array.isArray(errMsg)) {
+        setError(errMsg.map((issue: any) => `${issue.path.join('.')}: ${issue.message}`).join(', '));
+      } else if (typeof errMsg === 'string') {
+        setError(errMsg);
+      } else {
+        setError(err.response?.data?.error || 'Failed to login');
+      }
     }
   };
+
 
   return (
     <div className="bg-surface border border-outline-variant rounded-xl p-8 shadow-lg">

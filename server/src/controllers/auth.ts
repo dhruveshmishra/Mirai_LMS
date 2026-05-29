@@ -10,7 +10,7 @@ export class AuthController {
         email: z.string().email(),
         name: z.string().min(1),
         password: z.string().min(6),
-        collegeCode: z.string().min(1),
+        collegeCode: z.string().optional().or(z.literal('')),
       });
       const data = schema.parse(req.body);
       const { user, tokens } = await AuthService.signup(data);

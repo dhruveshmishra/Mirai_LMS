@@ -2,7 +2,10 @@ import { User, College, Problem } from '@prisma/client';
 
 export const toUserDto = (user: User) => {
   const { passwordHash, ...safeUser } = user;
-  return safeUser;
+  return {
+    ...safeUser,
+    role: user.role === 'USER' ? 'STUDENT' : user.role
+  };
 };
 
 export const toCollegeDto = (college: College) => {
