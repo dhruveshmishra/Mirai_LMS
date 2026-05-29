@@ -6,6 +6,14 @@ import { Link } from 'react-router-dom';
 export function CollegesList() {
   const [colleges, setColleges] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = () => setOpenDropdownId(null);
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     fetchColleges();
@@ -35,6 +43,18 @@ export function CollegesList() {
     } catch (err) {
       alert('Failed to create college: make sure the name and slug are unique.');
     }
+  };
+
+  const toggleStatus = async (collegeId: string, currentStatus: string) => {
+    const newStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    if (!confirm(`Are you sure you want to ${newStatus.toLowerCase()} this institution?`)) return;
+    try {
+      await api.patch(`/super/colleges/${collegeId}`, { status: newStatus });
+      fetchColleges();
+    } catch (err) {
+      alert('Failed to update status');
+    }
+    setOpenDropdownId(null);
   };
 
   return (
@@ -91,16 +111,39 @@ export function CollegesList() {
                       {college.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-right">
+                  <td className="px-6 py-4 text-right relative">
                     <Link 
                       to={`/super/colleges/${college.id}`}
                       className="text-primary-container hover:underline font-bold mr-4 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
                       Manage
                     </Link>
-                    <button className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-gray-800 opacity-0 group-hover:opacity-100">
-                      <MoreVertical size={16} />
-                    </button>
+                    <div className="inline-block relative">
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenDropdownId(openDropdownId === college.id ? null : college.id);
+                        }}
+                        className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-gray-800 opacity-0 group-hover:opacity-100 focus:opacity-100"
+                      >
+                        <MoreVertical size={16} />
+                      </button>
+                      
+                      {openDropdownId === college.id && (
+                        <div className="absolute right-0 mt-2 w-48 bg-[#1f2937] border border-[#2d3748] rounded-xl shadow-xl z-[100] overflow-hidden">
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleStatus(college.id, college.status);
+                            }}
+                            className="w-full text-left px-4 py-3 text-sm text-gray-300 hover:bg-[#374151] hover:text-white transition-colors flex items-center gap-2"
+                          >
+                            <ShieldAlert size={16} className={college.status === 'ACTIVE' ? 'text-red-400' : 'text-green-400'} />
+                            {college.status === 'ACTIVE' ? 'Suspend Institution' : 'Activate Institution'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
