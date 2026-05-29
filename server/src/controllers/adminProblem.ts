@@ -43,6 +43,15 @@ export class AdminProblemController {
     }
   }
 
+  static async getProblem(req: Request, res: Response) {
+    try {
+      const problem = await ProblemService.getProblem(req.prisma, req.params.id as string);
+      res.json(toProblemDto(problem));
+    } catch (err: any) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: err.message } });
+    }
+  }
+
   static async updateProblem(req: Request, res: Response) {
     try {
       const schema = z.object({

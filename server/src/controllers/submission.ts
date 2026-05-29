@@ -100,10 +100,15 @@ export class SubmissionController {
       if (contestId) where.contestId = contestId;
       if (problemId) where.problemId = problemId;
 
+      const limit = parseInt(req.query.limit as string) || 1000;
+
       const submissions = await req.prisma.submission.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-        take: 50
+        take: limit,
+        include: {
+          problem: { select: { title: true } }
+        }
       });
 
       res.json(submissions);

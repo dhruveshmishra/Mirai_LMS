@@ -3,6 +3,38 @@ import { z } from 'zod';
 import { ContestService } from '../services/contest';
 
 export class AdminContestController {
+  static async listContests(req: Request, res: Response) {
+    try {
+      const contests = await req.prisma.contest.findMany({
+        orderBy: { startTime: 'desc' },
+        include: {
+          _count: { select: { contestProblems: true, registrations: true, submissions: true } },
+          classroom: { select: { name: true } }
+        }
+      });
+
+      const now = new Date();
+      const formatted = contests.map((c: any) => {
+        let status = 'UPCOMING';
+        if (new Date(c.startTime) <= now && new Date(c.endTime) > now) status = 'ACTIVE';
+        else if (new Date(c.endTime) <= now) status = 'ENDED';
+
+        return {
+          ...c,
+          status,
+          problemCount: c._count.contestProblems,
+          registrationCount: c._count.registrations,
+          submissionCount: c._count.submissions,
+          classroomName: c.classroom?.name || null,
+        };
+      });
+
+      res.json({ data: formatted });
+    } catch (err: any) {
+      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: err.message } });
+    }
+  }
+
   static async createContest(req: Request, res: Response) {
     try {
       const schema = z.object({
@@ -34,6 +66,19 @@ export class AdminContestController {
       if (err instanceof z.ZodError) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: err.issues } });
       }
+      res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: err.message } });
+    }
+  }
+
+  static async listContestProblems(req: Request, res: Response) {
+    try {
+      const contestProblems = await req.prisma.contestProblem.findMany({
+        where: { contestId: req.params.id },
+        orderBy: { ordering: 'asc' },
+        include: { problem: { select: { id: true, title: true, difficulty: true, slug: true } } }
+      });
+      res.json({ data: contestProblems });
+    } catch (err: any) {
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: err.message } });
     }
   }

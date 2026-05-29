@@ -28,7 +28,10 @@ export class AdminClassroomController {
 
   static async listClassrooms(req: Request, res: Response) {
     try {
-      const classrooms = await ClassroomService.listAdminClassrooms(req.prisma);
+      const classrooms = await req.prisma.classroom.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { members: true } } }
+      });
       res.json(classrooms);
     } catch (err: any) {
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: err.message } });

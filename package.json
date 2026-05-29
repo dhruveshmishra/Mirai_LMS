@@ -1,0 +1,13 @@
+{
+  "name": "mirai-lms-root",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "server",
+    "worker"
+  ]
+}

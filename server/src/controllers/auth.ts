@@ -18,7 +18,7 @@ export class AuthController {
       res.cookie('refreshToken', tokens.refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
       });
       
@@ -43,7 +43,7 @@ export class AuthController {
       res.cookie('refreshToken', tokens.refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000
       });
 
@@ -67,7 +67,7 @@ export class AuthController {
       res.cookie('refreshToken', tokens.refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000
       });
 
@@ -82,42 +82,29 @@ export class AuthController {
 
   static async refresh(req: Request, res: Response) {
     try {
-      // Decode user ID from the expired/active access token (usually stored in req.user from auth middleware, 
-      // but if the access token is expired, requireAuth might fail. 
-      // A common pattern is decoding the token without verification, or keeping the user id in the refresh token logic.
-      // Wait, in the requirements: "POST /auth/refresh (cookie) -> {accessToken}". 
-      // We need the user ID. We can extract it from the old access token or store it in the JWT.
-      // Let's decode the Authorization header if provided.
-      const authHeader = req.headers.authorization;
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing access token' } });
+      const refreshToken = req.cookies?.refreshToken;
+      if (!refreshToken) {
+        return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing refresh token' } });
+      }
+
+      // Parse userId from refreshToken format "userId.randomHex"
+      const parts = refreshToken.split('.');
+      if (parts.length !== 2) {
+        return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid refresh token format' } });
       }
       
-      const accessToken = authHeader.split(' ')[1];
-      // We don't verify expiration here since they are refreshing it
-      // But we need the subject (user id)
-      import('jsonwebtoken').then(jwt => {
-        const decoded = jwt.decode(accessToken) as { sub: string } | null;
-        if (!decoded || !decoded.sub) {
-           return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid access token format' } });
-        }
-        
-        const refreshToken = req.cookies?.refreshToken;
-        if (!refreshToken) {
-          return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Missing refresh token' } });
-        }
+      const userId = parts[0];
 
-        AuthService.refresh(decoded.sub, refreshToken).then(({ tokens }) => {
-          res.cookie('refreshToken', tokens.refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-          });
-          res.json({ accessToken: tokens.accessToken });
-        }).catch(err => {
-          res.status(401).json({ error: { code: 'UNAUTHORIZED', message: err.message } });
+      AuthService.refresh(userId, refreshToken).then(({ user, tokens }) => {
+        res.cookie('refreshToken', tokens.refreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 7 * 24 * 60 * 60 * 1000
         });
+        res.json({ user: toUserDto(user), accessToken: tokens.accessToken });
+      }).catch(err => {
+        res.status(401).json({ error: { code: 'UNAUTHORIZED', message: err.message } });
       });
     } catch (err: any) {
       res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: err.message } });

@@ -36,6 +36,15 @@ export class ProblemService {
     return prisma.problem.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 
+  static async getProblem(prisma: any, id: string) {
+    const problem = await prisma.problem.findUnique({
+      where: { id },
+      include: { testcases: true }
+    });
+    if (!problem) throw new Error('Problem not found');
+    return problem;
+  }
+
   static async updateProblem(prisma: any, id: string, data: any) {
     return prisma.problem.update({
       where: { id },

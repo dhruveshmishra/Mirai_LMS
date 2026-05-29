@@ -12,6 +12,7 @@ import authRouter from './routes/auth';
 import adminProblemRouter from './routes/adminProblem';
 import adminClassroomRouter from './routes/adminClassroom';
 import adminContestRouter from './routes/adminContest';
+import adminAnalyticsRouter from './routes/adminAnalytics';
 
 dotenv.config();
 
@@ -21,7 +22,9 @@ export const logger = pino({
 
 const app = express();
 
-app.use(helmet());
+app.use(helmet({
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }
+}));
 
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -33,7 +36,7 @@ const globalLimiter = rateLimit({
 app.use(globalLimiter);
 
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN,
+  origin: process.env.CLIENT_ORIGIN?.split(',') || ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002'],
   credentials: true,
 }));
 
@@ -46,6 +49,7 @@ app.use('/auth', authRouter);
 app.use('/admin/problems', adminProblemRouter);
 app.use('/admin/classrooms', adminClassroomRouter);
 app.use('/admin/contests', adminContestRouter);
+app.use('/admin/analytics', adminAnalyticsRouter);
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Admin Backend is running' });

@@ -10,10 +10,13 @@ router.use(requireAuth);
 router.use(requireRole(['ADMIN', 'SUPER_ADMIN']));
 router.use(withTenant);
 
+router.get('/', AdminContestController.listContests);
 router.post('/', AdminContestController.createContest);
+router.get('/:id/problems', AdminContestController.listContestProblems);
 router.post('/:id/problems', AdminContestController.attachProblem);
 router.delete('/:id/problems/:problemId', AdminContestController.detachProblem);
 
 router.get('/:id/proctor', ProctorController.listContestEvents);
 
 export default router;
+
